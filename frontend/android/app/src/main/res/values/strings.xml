@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PrestaYa</string>
+    <string name="title_activity_main">PrestaYa</string>
+    <string name="package_name">com.prestaya.app</string>
+    <string name="custom_url_scheme">com.prestaya.app</string>
+</resources>
