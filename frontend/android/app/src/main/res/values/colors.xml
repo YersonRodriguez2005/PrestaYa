@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="colorPrimary">#10B981</color>
-    <color name="colorPrimaryDark">#090D12</color>
+    <color name="colorPrimaryDark">#090E12</color>
     <color name="colorAccent">#10B981</color>
-    <color name="background_oled">#090D12</color>
+    <color name="background_oled">#090E12</color>
 </resources>

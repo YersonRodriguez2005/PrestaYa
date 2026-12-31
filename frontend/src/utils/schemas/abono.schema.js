@@ -17,7 +17,7 @@ export function parseMoneyString(raw) {
   return Number(normalized);
 }
 
-export function createAbonoSchema({ maxSaldo, minFecha } = {}) {
+export function createAbonoSchema({ maxSaldo } = {}) {
   return z.object({
     monto: z
       .string()
@@ -49,11 +49,6 @@ export function createAbonoSchema({ maxSaldo, minFecha } = {}) {
       .trim()
       .refine(isValidDateString, {
         message: 'Selecciona una fecha válida',
-      })
-      .refine((val) => (!minFecha ? true : val >= minFecha), {
-        message: minFecha
-          ? `La fecha no puede ser anterior al inicio (${minFecha})`
-          : 'Fecha inválida',
       }),
     nota: z
       .string()

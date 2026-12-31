@@ -43,9 +43,8 @@ export default function EditarAbonoModal({
     () =>
       createAbonoSchema({
         maxSaldo: maxSaldoPermitido,
-        minFecha: prestamo?.fecha_inicio,
       }),
-    [maxSaldoPermitido, prestamo?.fecha_inicio]
+    [maxSaldoPermitido]
   );
 
   const {
@@ -113,12 +112,6 @@ export default function EditarAbonoModal({
 
       if (code === 'PAYMENT_EXCEEDS_BALANCE') {
         setError('monto', { type: 'server', message });
-        toast.error(message);
-        return;
-      }
-
-      if (code === 'PAYMENT_BEFORE_LOAN_START') {
-        setError('fecha_pago', { type: 'server', message });
         toast.error(message);
         return;
       }
@@ -243,7 +236,6 @@ export default function EditarAbonoModal({
           <Input
             label="Fecha del abono"
             type="date"
-            min={prestamo?.fecha_inicio}
             error={errors.fecha_pago?.message}
             {...register('fecha_pago')}
           />

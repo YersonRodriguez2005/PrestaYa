@@ -48,9 +48,8 @@ export default function QuickAbonoModal({
     () =>
       createAbonoSchema({
         maxSaldo: prestamo?.saldo_pendiente,
-        minFecha: prestamo?.fecha_inicio,
       }),
-    [prestamo?.saldo_pendiente, prestamo?.fecha_inicio]
+    [prestamo?.saldo_pendiente]
   );
 
   const {
@@ -75,14 +74,7 @@ export default function QuickAbonoModal({
     if (!open || !prestamo) return;
 
     const today = getTodayBogota();
-    const candidate = defaultFecha || today;
-    const minFecha = prestamo.fecha_inicio;
-    const initialDate =
-      candidate >= minFecha
-        ? candidate
-        : today >= minFecha
-          ? today
-          : minFecha;
+    const initialDate = defaultFecha || today;
 
     const sugerida = Number(prestamo.valor_cuota_sugerida ?? 0);
     const saldo = Number(prestamo.saldo_pendiente ?? 0);
@@ -190,13 +182,6 @@ export default function QuickAbonoModal({
 
       if (code === 'PAYMENT_EXCEEDS_BALANCE') {
         setError('monto', { type: 'server', message });
-        toast.error(message);
-        return;
-      }
-
-      if (code === 'PAYMENT_BEFORE_LOAN_START') {
-        setShowDatePicker(true);
-        setError('fecha_pago', { type: 'server', message });
         toast.error(message);
         return;
       }
@@ -425,7 +410,6 @@ export default function QuickAbonoModal({
               <Input
                 type="date"
                 aria-label="Fecha del abono"
-                min={prestamo.fecha_inicio}
                 error={errors.fecha_pago?.message}
                 {...register('fecha_pago')}
               />

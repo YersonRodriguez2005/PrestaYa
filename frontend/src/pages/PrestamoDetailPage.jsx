@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Pencil,
   Phone,
-  Smartphone,
   Trash2,
   Wallet,
 } from 'lucide-react';
@@ -18,7 +17,6 @@ import { eliminarAbono } from '@/services/abonos.service';
 import { getApiErrorMessage } from '@/api/axios';
 import {
   FRECUENCIA_LABELS,
-  METODO_PAGO_LABELS,
   formatCOP,
   formatDateShort,
 } from '@/utils/formatters';
@@ -28,10 +26,11 @@ import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import Modal from '@/components/ui/Modal';
-import { Skeleton, SkeletonRow } from '@/components/ui/Skeleton';
+import { Skeleton } from '@/components/ui/Skeleton';
 import QuickAbonoModal from '@/components/dashboard/QuickAbonoModal';
 import EditarPrestamoModal from '@/components/prestamos/EditarPrestamoModal';
 import EditarAbonoModal from '@/components/prestamos/EditarAbonoModal';
+import AbonosCalendar from '@/components/prestamos/AbonosCalendar';
 
 function DetailSkeleton() {
   return (
@@ -55,10 +54,19 @@ function DetailSkeleton() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border/60 bg-surface/80">
-        {[1, 2, 3].map((item) => (
-          <SkeletonRow key={item} />
-        ))}
+      <div className="rounded-2xl border border-border/60 bg-surface/80 p-5 space-y-3">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-5 w-36" />
+          <div className="flex gap-1.5">
+            <Skeleton className="size-10 rounded-xl" />
+            <Skeleton className="size-10 rounded-xl" />
+          </div>
+        </div>
+        <div className="grid grid-cols-7 gap-1.5 pt-2">
+          {Array.from({ length: 28 }).map((_, idx) => (
+            <Skeleton key={idx} className="h-12 w-full rounded-xl" />
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -75,8 +83,11 @@ export default function PrestamoDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
 
+  const loadedIdRef = useRef(null);
+
   // Estados de modales
   const [abonoModalOpen, setAbonoModalOpen] = useState(false);
+  const [abonoDefaultFecha, setAbonoDefaultFecha] = useState(null);
   const [editPrestamoOpen, setEditPrestamoOpen] = useState(false);
   const [deletePrestamoOpen, setDeletePrestamoOpen] = useState(false);
   const [isDeletingPrestamo, setIsDeletingPrestamo] = useState(false);
@@ -87,6 +98,7 @@ export default function PrestamoDetailPage() {
 
   useEffect(() => {
     if (!prestamoId) {
+      loadedIdRef.current = null;
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setNotFound(true);
       setIsLoading(false);
@@ -97,7 +109,9 @@ export default function PrestamoDetailPage() {
     let active = true;
 
     async function loadDetail() {
-      if (!prestamo) setIsLoading(true);
+      if (loadedIdRef.current !== prestamoId) {
+        setIsLoading(true);
+      }
       setErrorMessage('');
       setNotFound(false);
 
@@ -106,6 +120,7 @@ export default function PrestamoDetailPage() {
           signal: controller.signal,
         });
         if (!active) return;
+        loadedIdRef.current = prestamoId;
         setPrestamo(result);
       } catch (error) {
         if (!active || error?.code === 'ERR_CANCELED') return;
@@ -127,7 +142,17 @@ export default function PrestamoDetailPage() {
       active = false;
       controller.abort();
     };
-  }, [prestamo, prestamoId, refreshTick]);
+  }, [prestamoId, refreshTick]);
+
+  const handleOpenAbono = (fecha = null) => {
+    setAbonoDefaultFecha(fecha);
+    setAbonoModalOpen(true);
+  };
+
+  const handleCloseAbono = () => {
+    setAbonoModalOpen(false);
+    setAbonoDefaultFecha(null);
+  };
 
   const handleDeletePrestamo = async () => {
     if (!prestamo) return;
@@ -318,7 +343,7 @@ export default function PrestamoDetailPage() {
 
             {!isPagado && (
               <Button
-                onClick={() => setAbonoModalOpen(true)}
+                onClick={() => handleOpenAbono(null)}
                 leftIcon={<Banknote className="size-4" aria-hidden="true" />}
                 className="w-full sm:w-auto"
               >
@@ -389,7 +414,7 @@ export default function PrestamoDetailPage() {
           )}
         </div>
 
-        {/* Tira compacta de condiciones (líneas de 1px, cero cajas sueltas) */}
+        {/* Tira compacta de condiciones */}
         <dl className="relative z-10 grid grid-cols-2 divide-x divide-y divide-border/60 border-t border-border/60 bg-foreground/1.5 sm:grid-cols-4 sm:divide-y-0">
           <div className="px-4 py-3">
             <dt className="text-[11px] font-medium uppercase tracking-[0.06em] text-subtle-foreground">
@@ -436,8 +461,8 @@ export default function PrestamoDetailPage() {
         </dl>
       </section>
 
-      {/* Historial de abonos */}
-      <section aria-label="Historial de abonos" className="space-y-3">
+      {/* Calendario de abonos */}
+      <section aria-label="Calendario de abonos" className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <h2 className="text-base font-semibold tracking-tight text-foreground">
@@ -453,90 +478,24 @@ export default function PrestamoDetailPage() {
           </p>
         </div>
 
-        {abonos.length > 0 ? (
-          <div className="overflow-hidden rounded-2xl border border-border/60 bg-surface/80 backdrop-blur-md">
-            <ul className="divide-y divide-border/50">
-              {abonos.map((abono) => {
-                const MetodoIcon =
-                  abono.metodo_pago === 'TRANSFERENCIA' ? Smartphone : Wallet;
-
-                return (
-                  <li
-                    key={abono.id}
-                    className="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-foreground/2"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span
-                        aria-hidden="true"
-                        className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-surface-elevated text-primary"
-                      >
-                        <MetodoIcon className="size-4" />
-                      </span>
-
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-foreground tabular-nums">
-                          {formatCOP(abono.monto, {
-                            decimals: !Number.isInteger(Number(abono.monto)),
-                          })}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground tabular-nums">
-                          {formatDateShort(abono.fecha_pago)} ·{' '}
-                          {METODO_PAGO_LABELS[abono.metodo_pago] ||
-                            abono.metodo_pago}
-                          {abono.nota ? ` · ${abono.nota}` : ''}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setEditingAbono(abono)}
-                        aria-label={`Editar abono de ${formatCOP(abono.monto)}`}
-                        className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-subtle-foreground transition-colors hover:bg-foreground/6 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                      >
-                        <Pencil className="size-4" aria-hidden="true" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setDeletingAbono(abono)}
-                        aria-label={`Eliminar abono de ${formatCOP(abono.monto)}`}
-                        className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-subtle-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50"
-                      >
-                        <Trash2 className="size-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ) : (
-          <EmptyState
-            icon={Banknote}
-            title="Sin abonos registrados"
-            description="Cada pago que recibas quedará guardado aquí y descontará el saldo automáticamente."
-            action={
-              !isPagado ? (
-                <Button
-                  size="sm"
-                  onClick={() => setAbonoModalOpen(true)}
-                  leftIcon={<Banknote className="size-4" aria-hidden="true" />}
-                >
-                  Registrar primer abono
-                </Button>
-              ) : null
-            }
-          />
-        )}
+        <AbonosCalendar
+          key={prestamo.id}
+          abonos={abonos}
+          fechaInicio={prestamo.fecha_inicio}
+          fechaFin={prestamo.fecha_fin}
+          isPagado={isPagado}
+          onAddAbono={(fecha) => handleOpenAbono(fecha)}
+          onEditAbono={(abono) => setEditingAbono(abono)}
+          onDeleteAbono={(abono) => setDeletingAbono(abono)}
+        />
       </section>
 
       {/* Modales y confirmaciones */}
       <QuickAbonoModal
         prestamo={prestamo}
+        defaultFecha={abonoDefaultFecha || undefined}
         open={abonoModalOpen}
-        onClose={() => setAbonoModalOpen(false)}
+        onClose={handleCloseAbono}
         onSuccess={() => setRefreshTick((prev) => prev + 1)}
       />
 

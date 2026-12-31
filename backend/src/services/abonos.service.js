@@ -264,7 +264,6 @@ const registrarAbono = async (usuarioId, payload) => {
       `SELECT
          id,
          total_a_pagar,
-         TO_CHAR(fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio,
          estado
        FROM prestamos
        WHERE id = $1 AND usuario_id = $2
@@ -283,14 +282,6 @@ const registrarAbono = async (usuarioId, payload) => {
         'Este préstamo ya está pagado en su totalidad',
         409,
         'LOAN_ALREADY_PAID'
-      );
-    }
-
-    if (fechaPago < prestamoLocked.fecha_inicio) {
-      throw new AppError(
-        `La fecha del abono no puede ser anterior al inicio del préstamo (${prestamoLocked.fecha_inicio})`,
-        400,
-        'PAYMENT_BEFORE_LOAN_START'
       );
     }
 
@@ -411,7 +402,6 @@ const actualizarAbono = async (usuarioId, abonoId, payload) => {
       `SELECT
          id,
          total_a_pagar,
-         TO_CHAR(fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio,
          estado
        FROM prestamos
        WHERE id = $1 AND usuario_id = $2
@@ -445,14 +435,6 @@ const actualizarAbono = async (usuarioId, abonoId, payload) => {
     const nextFechaPago = payload.fecha_pago ?? current.fecha_pago;
     const nextMetodo = payload.metodo_pago ?? current.metodo_pago;
     const nextNota = payload.nota !== undefined ? payload.nota : current.nota;
-
-    if (nextFechaPago < prestamoLocked.fecha_inicio) {
-      throw new AppError(
-        `La fecha del abono no puede ser anterior al inicio del préstamo (${prestamoLocked.fecha_inicio})`,
-        400,
-        'PAYMENT_BEFORE_LOAN_START'
-      );
-    }
 
     const sumOtros = await client.query(
       `SELECT COALESCE(SUM(monto), 0)::NUMERIC(14, 2) AS total_otros
